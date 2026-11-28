@@ -7,7 +7,8 @@ public class ClaudeOptions
     // local padrão do Claude Code no Windows para o perfil do usuário.
     public string ExePath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "claude.exe");
-    public string TokenEnvVarName { get; set; } = "CLAUDE_CODE_OAUTH_TOKEN";
+    internal const string CliTokenEnvVarName = "CLAUDE_CODE_OAUTH_TOKEN";
+    public string TokenEnvVarName { get; set; } = "SECAGENT_CLAUDE_TOKEN";
     public string Model { get; set; } = "haiku";
     // Esforço de raciocínio padrão (--effort). Fallback para scheduled/incidente
     // e quando o trigger não traz uma escolha. Ignorado quando o modelo é Haiku.

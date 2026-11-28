@@ -54,8 +54,7 @@ não entram.
 3. Pós-install (`CurStepChanged(ssPostInstall)`):
    - **Patcha** `Claude.ExePath` no `{app}\Service\appsettings.json` com o
      caminho detectado (substitui o default `C:\Users\adria\.local\bin\...`).
-   - Grava o token em **Machine scope** via `setx /M`
-     (`CLAUDE_CODE_OAUTH_TOKEN`).
+   - Grava o token na chave HKLM\SOFTWARE\SecAgent.
    - Registra o serviço: `sc.exe create SecAgent ... obj= LocalSystem` +
      `description` + `failure` (mesmos parâmetros do `SecAgent.Service\deploy.ps1`)
      e dá `sc start`.
@@ -68,7 +67,7 @@ não entram.
 4. **Uninstall completo** (`CurUninstallStepChanged`, admin, todos os usuários):
    para+deleta o serviço, mata o Tray, remove o autostart HKLM (via
    `uninsdeletevalue`). **Pergunta** se também remove `C:\ProgramData\SecAgent\`
-   (histórico) + o token Machine scope; default = preservar (Não).
+   (histórico) + o token do SecAgent; default = preservar (Não).
 5. **Remoção por usuário** (sem admin): NÃO é o desinstalador do Inno — é o item
    de menu "Remover SecAgent deste usuário" no Tray, que grava
    `HKCU\Software\SecAgent\TrayDisabled=1` (honrado pelo Tray no startup) e mata
@@ -102,9 +101,8 @@ não entram.
    pode não ter. O Tray tem fallback (não bloqueia), mas o dashboard só
    renderiza com o runtime. Considerar bundlear o Evergreen Bootstrapper se for
    alvo Win10.
-6. **`setx` vs broadcast**: `setx /M` grava no registro e faz broadcast de
-   `WM_SETTINGCHANGE`; o `sc start` seguinte sobe o serviço já com a env var no
-   ambiente. Espelha o comportamento do `update-token.ps1` + `Restart-Service`.
+6. **Token legado**: ao salvar o mesmo token, o instalador remove cópias
+   idênticas deixadas no ambiente pela versão antiga.
 7. **Self-contained obrigatório aqui**: o `.iss` empacota a pasta `publish`
    inteira. Se trocar para framework-dependent, a máquina alvo precisaria do
    .NET 8 Desktop Runtime — fora do escopo deste pacote.

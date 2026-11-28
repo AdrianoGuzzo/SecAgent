@@ -420,12 +420,15 @@ public class TokenCommandsTests
     [Fact]
     public void Bug_script_never_writes_a_null_token()
     {
-        var script = TokenSaveScriptBuilder.Build(@"C:\Temp\it's.tmp", "CLAUDE_CODE_OAUTH_TOKEN");
+        var script = TokenSaveScriptBuilder.Build(@"C:\Temp\it's.tmp");
 
         Assert.StartsWith("$ErrorActionPreference = 'Stop'", script);
         Assert.Contains(@"$f = 'C:\Temp\it''s.tmp'", script);
         var guard = script.IndexOf("IsNullOrWhiteSpace($t)", StringComparison.Ordinal);
-        var write = script.IndexOf("SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $t, 'Machine')", StringComparison.Ordinal);
+        var write = script.IndexOf("SetValue('ClaudeToken', $t", StringComparison.Ordinal);
+        var cleanup = script.IndexOf("SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $null", StringComparison.Ordinal);
+        Assert.True(cleanup > write);
+        Assert.Contains("-ceq $t", script);
         Assert.True(guard > 0 && write > guard, "validação precisa vir antes de gravar");
         Assert.Contains("if ($null -eq $t) { exit 2 }", script);
         Assert.Contains("catch { exit 1 }", script);
@@ -450,20 +453,12 @@ public class TokenCommandsTests
 public class TokenSetupTests
 {
     [Theory]
-    [InlineData("sk-ant-oat01-x", null, true)]
-    [InlineData(null, "sk-ant-oat01-user", true)]
-    [InlineData("  ", "sk-ant-oat01-user", true)]
-    [InlineData("sk-ant-api03-x", null, false)]
-    [InlineData(null, null, false)]
-    public void IsConfigured_prefers_machine_then_user(string? machine, string? user, bool expected)
-    {
-        TokenSetup.EnvironmentReader env = (name, target) =>
-        {
-            Assert.Equal(TokenSetup.TokenVar, name);
-            return target == EnvironmentVariableTarget.Machine ? machine : user;
-        };
-        Assert.Equal(expected, TokenSetup.IsConfigured(env));
-    }
+    [InlineData("sk-ant-oat01-x", true)]
+    [InlineData("  ", false)]
+    [InlineData("sk-ant-api03-x", false)]
+    [InlineData(null, false)]
+    public void IsConfigured_checks_the_SecAgent_token(string? token, bool expected)
+        => Assert.Equal(expected, TokenSetup.IsConfigured(() => token));
 
     [Fact]
     public void DetectClaudeExe_checks_profile_then_path()

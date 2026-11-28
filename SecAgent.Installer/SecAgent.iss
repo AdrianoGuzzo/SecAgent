@@ -2,7 +2,7 @@
 ; ----------------------------------------------------------------------------
 ; Gera SecAgent-Setup.exe que instala Service + Tray (self-contained, sem
 ; precisar de .NET instalado), registra o Windows Service SecAgent, configura
-; o token do Claude (CLAUDE_CODE_OAUTH_TOKEN, Machine scope) e o autostart do
+; o token do Claude na configuracao do SecAgent e o autostart do
 ; Tray. Compile via SecAgent.Installer\build-installer.ps1 (que publica os
 ; binarios em publish\Service e publish\Tray antes de chamar o ISCC).
 ;
@@ -26,8 +26,9 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 UninstallDisplayName={#AppName}
-; Servico + env var Machine + sc.exe exigem elevacao.
+; Servico + configuracao HKLM + sc.exe exigem elevacao.
 PrivilegesRequired=admin
+ChangesEnvironment=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=output
@@ -77,7 +78,9 @@ Filename: "{app}\Tray\SecAgent.Tray.exe"; Description: "Iniciar o SecAgent Tray 
 [Code]
 const
   EnvKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
-  TokenVar = 'CLAUDE_CODE_OAUTH_TOKEN';
+  LegacyTokenVar = 'CLAUDE_CODE_OAUTH_TOKEN';
+  TokenKey = 'SOFTWARE\SecAgent';
+  TokenValue = 'ClaudeToken';
 
 var
   TokenPage: TWizardPage;
@@ -409,17 +412,25 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Code: Integer;
+  LegacyToken: string;
 begin
   if CurStep <> ssPostInstall then exit;
 
   { 1) Patch do appsettings.json com o caminho real do claude.exe }
-  PatchExePath(ExpandConstant('{app}\Service\appsettings.json'), ResolvedClaude);
+  PatchExePath(ExpandConstant('{app}\Serviceppsettings.json'), ResolvedClaude);
 
-  { 2) Token em Machine scope (setx /M grava no registro e faz broadcast) }
+  { 2) Gravar o token antes de remover copias legadas do mesmo valor }
   if ResolvedToken <> '' then
-    Exec(ExpandConstant('{sys}\setx.exe'),
-         TokenVar + ' "' + ResolvedToken + '" /M', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  begin
+    if not RegWriteStringValue(HKLM64, TokenKey, TokenValue, ResolvedToken) then
+      RaiseException('Nao foi possivel salvar o token do SecAgent.');
+    if RegQueryStringValue(HKCU, 'Environment', LegacyTokenVar, LegacyToken) and
+       (CompareStr(LegacyToken, ResolvedToken) = 0) then
+      RegDeleteValue(HKCU, 'Environment', LegacyTokenVar);
+    if RegQueryStringValue(HKLM, EnvKey, LegacyTokenVar, LegacyToken) and
+       (CompareStr(LegacyToken, ResolvedToken) = 0) then
+      RegDeleteValue(HKLM, EnvKey, LegacyTokenVar);
+  end;
 
   { 3) Registrar e iniciar o servico }
   InstallService();
@@ -443,14 +454,12 @@ begin
   { 2) Limpeza opcional dos dados. Default = preservar (Nao), para uma futura
        reinstalacao reaproveitar historico/token. }
   if MsgBox('Remover tambem o historico de scans/eventos (C:\ProgramData\SecAgent) '
-            + 'e o token do Claude (CLAUDE_CODE_OAUTH_TOKEN, Machine scope)?'#13#10#13#10
+            + 'e o token do Claude na configuracao do SecAgent?'#13#10#13#10
             + 'Sim = limpeza completa.'#13#10
             + 'Nao = preserva os dados para uma futura reinstalacao.',
             mbConfirmation, MB_YESNO) = IDYES then
   begin
     DelTree(ExpandConstant('{commonappdata}\SecAgent'), True, True, True);
-    Exec(ExpandConstant('{sys}\reg.exe'),
-         'delete "HKLM\' + EnvKey + '" /v ' + TokenVar + ' /f',
-         '', SW_HIDE, ewWaitUntilTerminated, Code);
+    RegDeleteValue(HKLM64, TokenKey, TokenValue);
   end;
 end;

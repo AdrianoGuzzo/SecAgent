@@ -2,20 +2,12 @@ using System.Text;
 
 namespace SecAgent.Tray.Core;
 
-/// <summary>
-/// Script do PowerShell elevado que grava o token (Machine + User) e reinicia o serviço.
-///
-/// T1: o script antigo usava a preferência de erro padrão — se a leitura do
-/// arquivo temporário falhasse, <c>$t</c> ficava null e
-/// <c>SetEnvironmentVariable(null)</c> APAGAVA o token existente, e o processo
-/// saía com 0 ("Token salvo"). Agora: <c>$ErrorActionPreference='Stop'</c>,
-/// validação de <c>$t</c> e <c>exit 1</c> em qualquer falha antes de gravar.
-/// </summary>
+/// <summary>Salva o token do SecAgent e reinicia o serviço em PowerShell elevado.</summary>
 internal static class TokenSaveScriptBuilder
 {
     public const int ExitInvalidToken = 2;
 
-    public static string Build(string tempFile, string tokenVar, string serviceName = "SecAgent")
+    public static string Build(string tempFile, string serviceName = "SecAgent")
     {
         var f = tempFile.Replace("'", "''");
         return string.Join("\n",
@@ -27,8 +19,16 @@ internal static class TokenSaveScriptBuilder
             "  if ($null -eq $t) { exit " + ExitInvalidToken + " }",
             "  $t = $t.Trim()",
             "  if ([string]::IsNullOrWhiteSpace($t)) { exit " + ExitInvalidToken + " }",
-            $"  [Environment]::SetEnvironmentVariable('{tokenVar}', $t, 'Machine')",
-            $"  [Environment]::SetEnvironmentVariable('{tokenVar}', $t, 'User')",
+            "  $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')",
+            "  try {",
+            @"    $settings = $key.CreateSubKey('SOFTWARE\SecAgent')",
+            "    try { $settings.SetValue('ClaudeToken', $t, 'String') } finally { $settings.Dispose() }",
+            "  } finally { $key.Dispose() }",
+            "  foreach ($scope in 'User', 'Machine') {",
+            "    if ([Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $scope) -ceq $t) {",
+            "      [Environment]::SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $null, $scope)",
+            "    }",
+            "  }",
             "} catch { exit 1 }",
             // O restart é best-effort: o serviço pode não estar instalado (dev).
             $"Restart-Service {serviceName} -ErrorAction SilentlyContinue",

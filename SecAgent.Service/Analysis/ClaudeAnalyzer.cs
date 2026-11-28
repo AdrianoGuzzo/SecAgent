@@ -204,16 +204,16 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
         if (!_env.FileExists(_opts.ExePath))
             return (null, 0, $"claude.exe not found at {_opts.ExePath}");
 
-        var token = _env.GetEnvironmentVariable(_opts.TokenEnvVarName);
+        var token = _env.ReadClaudeToken() ?? _env.GetEnvironmentVariable(_opts.TokenEnvVarName);
         if (string.IsNullOrEmpty(token))
-            return (null, 0, $"env var {_opts.TokenEnvVarName} is empty");
+            return (null, 0, "SecAgent Claude token is missing");
         _trace.Write(TraceCategory, $"token loaded ({token.Length} chars), starting {_opts.ExePath}");
 
         var run = await _cli.RunAsync(new ClaudeCliRequest(
             ExePath: _opts.ExePath,
             Arguments: ClaudeArgsBuilder.Build(model, effort),
             Stdin: prompt,
-            Environment: new Dictionary<string, string> { [_opts.TokenEnvVarName] = token },
+            Environment: new Dictionary<string, string> { [ClaudeOptions.CliTokenEnvVarName] = token },
             WorkingDirectory: _opts.ReportsDirectory,
             Timeout: TimeSpan.FromSeconds(_opts.TimeoutSeconds)), ct);
 

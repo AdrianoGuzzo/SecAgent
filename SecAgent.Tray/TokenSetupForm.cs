@@ -10,7 +10,7 @@ namespace SecAgent.Tray;
 /// the installer's wizard page: detect claude.exe, generate the token in a real
 /// terminal (claude setup-token), paste it, validate the prefix, and save.
 ///
-/// Saving needs admin (Machine-scope env var + service restart), which the Tray
+/// Saving needs admin (registry write + service restart), which the Tray
 /// lacks — so <see cref="SaveTokenElevated"/> spawns one elevated PowerShell
 /// (single UAC prompt), mirroring update-token.ps1.
 /// </summary>
@@ -200,7 +200,7 @@ public sealed class TokenSetupForm : Form
     }
 
     /// <summary>
-    /// Writes the token (Machine + User scope) and restarts the Service via one
+    /// Writes the token to the SecAgent registry key and restarts the Service via one
     /// elevated PowerShell. The token is passed through a temp file readable only
     /// by the current user, so it never appears on the process command line.
     /// Returns false if the user declined the UAC prompt or the helper failed.
@@ -229,7 +229,7 @@ public sealed class TokenSetupForm : Form
             {
                 FileName = "powershell.exe",
                 Arguments = TokenSaveScriptBuilder.PowerShellArguments(
-                    TokenSaveScriptBuilder.Build(tempFile, TokenSetup.TokenVar)),
+                    TokenSaveScriptBuilder.Build(tempFile)),
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -257,11 +257,10 @@ public sealed class TokenSetupForm : Form
             }
             if (exitCode != 0)
             {
-                // O token anterior permanece intacto (o script só grava após validar).
                 MessageBox.Show(this,
                     exitCode == TokenSaveScriptBuilder.ExitInvalidToken
                         ? "O token não pôde ser lido pelo processo elevado. Nada foi alterado."
-                        : "O salvamento elevado terminou com erro (código " + exitCode + "). Nada foi alterado.",
+                        : "O salvamento elevado terminou com erro (código " + exitCode + ").",
                     "SecAgent", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
