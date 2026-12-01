@@ -1,6 +1,6 @@
 # Run as Administrator.
 # - Stops/deletes the temporary SecAgentSpike (if present)
-# - Ensures CLAUDE_CODE_OAUTH_TOKEN is present at Machine scope
+# - Prompts for a SecAgent Claude token if needed
 # - Registers SecAgent as a Windows Service running under LocalSystem
 # - Sets start type to 'auto' (starts at boot)
 
@@ -17,18 +17,16 @@ if (-not (Test-Path $exePath)) {
     exit 1
 }
 
-# Token: prefer Machine scope; fall back to User scope and copy up to Machine
-$tokenMachine = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', 'Machine')
-if ([string]::IsNullOrEmpty($tokenMachine)) {
-    $tokenUser = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', 'User')
-    if ([string]::IsNullOrEmpty($tokenUser)) {
-        Write-Error "CLAUDE_CODE_OAUTH_TOKEN missing in both User and Machine scope. Run 'claude setup-token' first."
-        exit 1
+$key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+try {
+    $settings = $key.OpenSubKey('SOFTWARE\SecAgent')
+    try { $hasToken = $settings -and $settings.GetValue('ClaudeToken') } finally {
+        if ($settings) { $settings.Dispose() }
     }
-    Write-Output "Copying CLAUDE_CODE_OAUTH_TOKEN from User -> Machine scope (length=$($tokenUser.Length))"
-    [Environment]::SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $tokenUser, 'Machine')
-} else {
-    Write-Output "Machine-scope CLAUDE_CODE_OAUTH_TOKEN already present (length=$($tokenMachine.Length))"
+} finally { $key.Dispose() }
+if (-not $hasToken) {
+    & (Join-Path $PSScriptRoot 'update-token.ps1')
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 
 # Tear down the temporary spike if present

@@ -10,7 +10,7 @@ Tray é só superfície de UI.
 
 ```powershell
 dotnet build              # do diretório do projeto
-dotnet run                # modo console (precisa env var CLAUDE_CODE_OAUTH_TOKEN + service parado)
+dotnet run                # modo console (usa o token salvo no SecAgent, com o Windows Service parado)
 deploy.ps1                # admin: stop + publish + re-register + start
 ```
 

@@ -285,7 +285,7 @@ na hora (`claude setup-token`) ou **pular**. Detalhes e caveats em
 
 > Mesmo usando o instalador, o token precisa ser gerado via `claude setup-token`
 > (auth OAuth interativa no browser) — o instalador apenas o captura/grava em
-> Machine scope. Se escolher "pular", configure depois (Opção B, passos 1–2).
+> na chave do SecAgent. Se escolher "pular", configure depois (Opção B, passos 1–2).
 
 O autostart do Tray é registrado em `HKLM\...\Run`, então **todos os usuários**
 da máquina recebem o ícone ao logar (padrão de mercado para serviço machine-wide
@@ -310,18 +310,21 @@ claude setup-token
 Isso abre o navegador, você autoriza, e o CLI imprime um token long-lived
 (`sk-ant-oat01-...`).
 
-#### 2. Salvar o token como env var
+#### 2. Salvar o token no SecAgent
 
 Em **PowerShell Administrador**:
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\Projetos\SecAgent\SecAgent.Service\update-token.ps1
 ```
 Cole o token quando pedido (não vai ser ecoado — usa `Read-Host -AsSecureString`).
-O script salva em escopo **User** e **Machine** (necessário porque o serviço
-roda como LocalSystem).
+O script grava o token na chave do SecAgent e reinicia o serviço se estiver em
+execução. O serviço passa o token apenas ao processo Claude que executa a análise.
 
-> **Nota:** o que importa é a env var `CLAUDE_CODE_OAUTH_TOKEN` estar setada
-> em scope Machine. O script reinicia o serviço `SecAgent` se ele existir.
+Ao atualizar uma instalação antiga, salve novamente o token antigo para mover a
+credencial e limpar as cópias idênticas no ambiente do Windows. Feche e reabra o
+aplicativo de terminal para descartar o ambiente já herdado. Se o token antigo
+foi substituído, remova nas Variáveis de Ambiente do Windows a entrada
+CLAUDE_CODE_OAUTH_TOKEN criada pela versão antiga, nos escopos em que existir.
 
 #### 3. Deployar o serviço (publish + install em uma só passada)
 
@@ -405,7 +408,7 @@ Editar em `C:\Projetos\SecAgent\SecAgent.Service\bin\publish\appsettings.json`
   },
   "Claude": {
     "ExePath": "C:\\Users\\adria\\.local\\bin\\claude.exe",
-    "TokenEnvVarName": "CLAUDE_CODE_OAUTH_TOKEN",
+    "TokenEnvVarName": "SECAGENT_CLAUDE_TOKEN",
     "Model": "haiku",
     "TimeoutSeconds": 300,
     "ReportsDirectory": "C:\\ProgramData\\SecAgent\\reports",
@@ -463,7 +466,7 @@ SecAgent\
 │   ├── Platform\                          <- interfaces + adapters finos de SO (WMI, COM, P/Invoke…)
 │   ├── Diagnostics\TraceLog.cs            <- ITraceLog → trace.log
 │   ├── Remediation\IpBlocker.cs           <- bloqueio/desbloqueio de IP no firewall
-│   ├── update-token.ps1                   <- grava CLAUDE_CODE_OAUTH_TOKEN (Machine) + reinicia
+│   ├── update-token.ps1                   <- salva o token no SecAgent e reinicia
 │   ├── ScannerOptions.cs
 │   ├── StringExtensions.cs
 │   ├── appsettings.json
@@ -596,10 +599,8 @@ depois `Restart-Service SecAgent` (admin).
 ```powershell
 # 1. gerar novo token (interativo, abre browser)
 claude setup-token
-# 2. salvar em User + Machine scope (admin)
+# 2. salvar no SecAgent (admin)
 powershell -ExecutionPolicy Bypass -File C:\Projetos\SecAgent\SecAgent.Service\update-token.ps1
-# 3. reiniciar o serviço para pegar a nova env var (admin)
-Restart-Service SecAgent
 ```
 
 ### Desinstalar
@@ -644,9 +645,8 @@ Pontos a considerar:
   de documentos, histórico de navegação.
 - **Onde fica:** os scans e relatórios ficam só em `C:\ProgramData\SecAgent\`
   no seu próprio disco. Nada é uploadado além do que vai para a API do Claude.
-- **Token de autenticação:** salvo em env var de escopo Machine. Qualquer
-  processo da máquina pode lê-lo. Para máquina pessoal isso é aceitável; para
-  ambiente compartilhado, considere refatorar para DPAPI-encrypted file.
+- **Token do Claude:** armazenado na chave HKLM\SOFTWARE\SecAgent.
+  O valor pode ser lido por usuários com acesso de leitura a essa chave.
 - **Privilégios:** o serviço roda como `LocalSystem` (privilégios máximos).
   Necessário para ler WMI Defender, ACLs sensíveis, lista completa de processos.
 
@@ -710,7 +710,6 @@ Pare o serviço e rode como console:
 ```powershell
 Stop-Service SecAgent
 cd C:\Projetos\SecAgent\SecAgent.Service
-$env:CLAUDE_CODE_OAUTH_TOKEN = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN','User')
 dotnet run
 ```
 Logs vão para o console em tempo real. `Ctrl+C` para parar. Não esqueça de

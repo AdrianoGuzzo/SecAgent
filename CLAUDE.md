@@ -55,13 +55,11 @@ para o serviço primeiro.
 
 ## Auth Claude
 
-Env var **Machine scope** `CLAUDE_CODE_OAUTH_TOKEN` (formato `sk-ant-oat01-...`).
-Service (LocalSystem) lê do registro de máquina.
+Token OAuth na chave HKLM\SOFTWARE\SecAgent, valor ClaudeToken. O
+serviço injeta CLAUDE_CODE_OAUTH_TOKEN no processo Claude usado na análise.
 
-- Gerar token: `claude setup-token` (interativo, abre browser).
-- Salvar: `SecAgent.Service\update-token.ps1` (admin) — usa `Read-Host
-  -AsSecureString` (não ecoa).
-- Verificar: `[Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN','Machine')`
+- Gerar token com claude setup-token.
+- Salvar pela configuradora do Tray ou via SecAgent.Service\update-token.ps1 com admin.
 
 ## Gotchas críticos transversais
 
@@ -117,7 +115,6 @@ cd SecAgent.Service ; dotnet build
 # Rodar Service em modo console (debug, requer admin para Security log)
 Stop-Service SecAgent  # admin
 cd SecAgent.Service
-$env:CLAUDE_CODE_OAUTH_TOKEN = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN','User')
 dotnet run
 
 # Rodar Tray em foreground

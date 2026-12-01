@@ -25,7 +25,7 @@ public sealed class ClaudeAnalyzerTests : IDisposable
             TimeoutSeconds = 30
         };
         _env.FileExists(_opts.ExePath).Returns(true);
-        _env.GetEnvironmentVariable(_opts.TokenEnvVarName).Returns("sk-ant-oat01-xyz");
+        _env.ReadClaudeToken().Returns("sk-ant-oat01-xyz");
     }
 
     public void Dispose() => _dir.Dispose();
@@ -64,6 +64,7 @@ public sealed class ClaudeAnalyzerTests : IDisposable
             q.ExePath == _opts.ExePath &&
             q.Arguments.Contains("opus") && q.Arguments.Contains("max") && !q.Arguments.Contains("--bare") &&
             q.Stdin.Contains("\"MachineName\":\"PC\"") &&
+            q.Environment.Count == 1 &&
             q.Environment["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat01-xyz" &&
             q.Timeout == TimeSpan.FromSeconds(30)), Arg.Any<CancellationToken>());
     }
@@ -96,9 +97,9 @@ public sealed class ClaudeAnalyzerTests : IDisposable
     [Fact]
     public async Task Missing_token_fails_without_invoking_cli()
     {
-        _env.GetEnvironmentVariable(_opts.TokenEnvVarName).Returns((string?)null);
+        _env.ReadClaudeToken().Returns((string?)null);
         var r = await Create().AnalyzeAsync(Scans.Sample(), "scan.json", CancellationToken.None);
-        Assert.Contains("is empty", r.Summary);
+        Assert.Contains("SecAgent Claude token is missing", r.Summary);
         await _cli.DidNotReceiveWithAnyArgs().RunAsync(default!, default);
     }
 

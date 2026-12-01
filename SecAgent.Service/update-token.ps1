@@ -1,11 +1,9 @@
-# Run as Administrator. Updates CLAUDE_CODE_OAUTH_TOKEN at both User and Machine
-# scope. Token is read via SecureString so it is NOT echoed to the terminal.
-# After running: existing service processes need a restart to pick up the new value.
+# Run as Administrator. Updates the SecAgent Claude token.
 
 $ErrorActionPreference = 'Stop'
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) { Write-Error "Must run as Administrator (Machine scope requires it)."; exit 1 }
+if (-not $isAdmin) { Write-Error "Must run as Administrator to write SecAgent settings."; exit 1 }
 
 $sec = Read-Host -AsSecureString "Cole o novo token (nao sera ecoado) e aperte Enter"
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
@@ -20,9 +18,19 @@ if (-not $token.StartsWith('sk-ant-oat')) {
     Write-Warning "Token nao comeca com 'sk-ant-oat' (formato esperado de OAuth). Continuando assim mesmo."
 }
 
-[Environment]::SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $token, 'User')
-[Environment]::SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $token, 'Machine')
-Write-Output "Token atualizado em User e Machine scope (length=$($token.Length))"
+$token = $token.Trim()
+$key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+try {
+    $settings = $key.CreateSubKey('SOFTWARE\SecAgent')
+    try { $settings.SetValue('ClaudeToken', $token, 'String') } finally { $settings.Dispose() }
+} finally { $key.Dispose() }
+
+foreach ($scope in 'User', 'Machine') {
+    if ([Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $scope) -ceq $token) {
+        [Environment]::SetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', $null, $scope)
+    }
+}
+Write-Output "Token salvo na configuracao do SecAgent."
 $token = $null
 
 # Reinicia o SecAgent (se instalado e rodando) para ler o novo token.

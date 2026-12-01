@@ -1,6 +1,6 @@
 # Run as Administrator. Stops and removes the SecAgent service.
 # Does NOT delete C:\ProgramData\SecAgent (scans/reports kept for review).
-# Does NOT delete CLAUDE_CODE_OAUTH_TOKEN Machine env var (kept for reinstall).
+# Does NOT delete the SecAgent Claude token (kept for reinstall).
 
 $ErrorActionPreference = 'Stop'
 
