@@ -32,6 +32,7 @@ public static class ServiceRegistration
             .Validate(o => o.TimeoutSeconds > 0, "Claude:TimeoutSeconds deve ser > 0")
             .Validate(o => !string.IsNullOrWhiteSpace(o.ReportsDirectory), "Claude:ReportsDirectory é obrigatório")
             .ValidateOnStart();
+        services.AddSingleton<CodexClient>();
         services.AddOptions<MonitorOptions>().Bind(config.GetSection("Monitors"))
             .PostConfigure(o => o.ApplyDefaults())
             .Validate(o => o.NetworkPollSeconds > 0, "Monitors:NetworkPollSeconds deve ser > 0")

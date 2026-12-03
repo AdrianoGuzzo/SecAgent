@@ -4,8 +4,15 @@ namespace SecAgent.Tray;
 static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args is [CodexSetup.Argument])
+        {
+            ApplicationConfiguration.Initialize();
+            CodexSetup.Run();
+            return;
+        }
+
         // O autostart é machine-wide (HKLM). Honra o opt-out por usuário para
         // que alguém possa remover o Tray da própria conta sem admin.
         if (UserInstall.IsDisabledForCurrentUser())

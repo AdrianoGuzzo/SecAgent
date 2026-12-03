@@ -1,11 +1,12 @@
 // ---- controles da análise com IA: escolha de modelo + esforço + botão ----
 // Dono do botão "Analisar agora" e dos dropdowns. Também assina 'tokenStatus'
-// (mostra/oculta o bloco conforme o token do Claude) e 'aiPrefs' (pré-seleciona
+// (habilita a análise com Claude quando há token) e 'aiPrefs' (pré-seleciona
 // a última escolha salva, enviada pelo host).
 
 class AnalyzePanel {
   // Modelos oferecidos. 'effort:false' => não suporta --effort (Haiku).
   static MODELS = [
+    { value: 'codex',  label: 'Codex (OpenAI)', effort: true },
     { value: 'opus',   label: 'Opus 4.8 (mais profundo)', effort: true },
     { value: 'sonnet', label: 'Sonnet 4.6 (equilibrado)', effort: true },
     { value: 'haiku',  label: 'Haiku 4.5 (rápido/barato)', effort: false }
@@ -39,6 +40,8 @@ class AnalyzePanel {
     this._controls = document.getElementById('aiControls');
     this._btn = document.getElementById('btnAnalyze');
     this._configBtn = document.getElementById('btnConfigAI');
+    this._configCodexBtn = document.getElementById('btnConfigCodex');
+    this._claudeConfigured = false;
 
     this._fillSelect(this._model, AnalyzePanel.MODELS, AnalyzePanel.DEFAULT_MODEL);
     this._fillSelect(this._effort, AnalyzePanel.EFFORTS, AnalyzePanel.DEFAULT_EFFORT);
@@ -56,12 +59,10 @@ class AnalyzePanel {
     });
   }
 
-  // Token configurado → mostra os controles; senão, mostra "Configurar IA".
+  // O token do Claude controla apenas a disponibilidade dessa opção.
   onTokenStatus(p) {
-    const configured = !!(p && p.configured);
-    if (this._controls) this._controls.style.display = configured ? '' : 'none';
-    if (this._btn) this._btn.disabled = !configured;
-    if (this._configBtn) this._configBtn.style.display = configured ? 'none' : '';
+    this._claudeConfigured = !!(p && p.configured);
+    this._sync();
   }
 
   // Pré-seleciona a última escolha salva (vinda do host via DataPump).
@@ -76,10 +77,20 @@ class AnalyzePanel {
   _sync() {
     const model = AnalyzePanel.MODELS.find(m => m.value === this._model.value);
     const supportsEffort = !!(model && model.effort);
+    const usesCodex = this._model.value === 'codex';
+    this._controls.style.display = '';
+    this._btn.disabled = !usesCodex && !this._claudeConfigured;
+    this._configBtn.style.display = usesCodex || this._claudeConfigured ? 'none' : '';
+    this._configCodexBtn.style.display = usesCodex ? '' : 'none';
+    const maxEffort = this._effort.querySelector('option[value="max"]');
+    maxEffort.disabled = usesCodex;
+    if (usesCodex && this._effort.value === 'max') this._effort.value = 'xhigh';
     this._effort.disabled = !supportsEffort;
     this._effortField.classList.toggle('disabled', !supportsEffort);
     this._effortField.title = supportsEffort ? '' : 'Haiku não usa nível de esforço';
-    this._estimate.textContent = AnalyzePanel.ESTIMATE[this._model.value] || '';
+    this._estimate.textContent = usesCodex
+      ? 'Usa o login do ChatGPT no Codex CLI'
+      : AnalyzePanel.ESTIMATE[this._model.value] || '';
   }
 
   // Envia o comando composto "scanAndAnalyze:<model>:<effort>" ao host.

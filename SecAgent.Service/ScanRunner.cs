@@ -87,16 +87,16 @@ public class ScanRunner : IScanRunner
 
             try
             {
-                _logger.LogInformation("Invoking Claude analyzer (model={Model}, effort={Effort})", useModel, useEffort);
+                _logger.LogInformation("Invoking AI analyzer (model={Model}, effort={Effort})", useModel, useEffort);
                 await _analyzer.AnalyzeAsync(scan.Value.Result, scan.Value.ScanPath, ct, useModel, useEffort);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                _logger.LogInformation("Claude analysis cancelled (service stopping)");
+                _logger.LogInformation("AI analysis cancelled (service stopping)");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Claude analysis failed");
+                _logger.LogError(ex, "AI analysis failed");
             }
         }
         finally

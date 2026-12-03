@@ -30,7 +30,40 @@ public sealed class ClaudeAnalyzerTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private ClaudeAnalyzer Create() => new(Test.Log<ClaudeAnalyzer>(), Test.Opts(_opts), _status, _cli, _env, _trace, Test.Clock());
+    private ClaudeAnalyzer Create(CodexClient? codex = null) =>
+        new(Test.Log<ClaudeAnalyzer>(), Test.Opts(_opts), _status, _cli, _env, _trace, Test.Clock(), codex);
+
+    [Fact]
+    public async Task Codex_scan_uses_cli_and_persists_the_final_report()
+    {
+        _env.FileExists(CodexPaths.Executable).Returns(true);
+        var events = """
+            {"type":"thread.started","thread_id":"thread_test"}
+            {"type":"item.completed","item":{"type":"agent_message","text":"Analisando"}}
+            {"type":"item.completed","item":{"type":"agent_message","text":"{\"risk_level\":\"low\",\"summary\":\"S\",\"findings\":[]}"}}
+            {"type":"turn.completed","usage":{"input_tokens":40,"cached_input_tokens":10,"output_tokens":20}}
+            """;
+        _cli.RunAsync(Arg.Any<ClaudeCliRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new ClaudeCliResult(events, "", 0, 100, null));
+
+        var report = await Create(new CodexClient(_cli, _env))
+            .AnalyzeAsync(Scans.Sample(), "scan.json", CancellationToken.None, "codex", "max");
+
+        Assert.Equal("low", report.RiskLevel);
+        Assert.Equal("codex", report.Meta.Model);
+        Assert.Equal("xhigh", report.Meta.Effort);
+        Assert.Equal(40, report.Meta.InputTokens);
+        Assert.Equal(10, report.Meta.CacheReadTokens);
+        Assert.Equal(2, Reports().Length);
+        _status.Received(1).UpdateAfterScan(report);
+        await _cli.Received(1).RunAsync(Arg.Is<ClaudeCliRequest>(request =>
+            request.ExePath == CodexPaths.Executable &&
+            request.Environment["CODEX_HOME"] == CodexPaths.Home &&
+            request.Environment["OPENAI_API_KEY"] == "" &&
+            request.Arguments.Contains("shell_tool") &&
+            request.Arguments.Contains("read-only") &&
+            request.Stdin.Contains("MachineName")), Arg.Any<CancellationToken>());
+    }
 
     private void CliReturns(string result, bool isError = false, int exit = 0)
     {

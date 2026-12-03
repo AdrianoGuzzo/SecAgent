@@ -33,6 +33,7 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
     private readonly ISystemEnvironment _env;
     private readonly ITraceLog _trace;
     private readonly TimeProvider _time;
+    private readonly CodexClient? _codex;
 
     public ClaudeAnalyzer(
         ILogger<ClaudeAnalyzer> logger,
@@ -41,7 +42,8 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
         IClaudeCli cli,
         ISystemEnvironment env,
         ITraceLog trace,
-        TimeProvider time)
+        TimeProvider time,
+        CodexClient? codex = null)
     {
         _logger = logger;
         _opts = opts.Value;
@@ -50,6 +52,7 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
         _env = env;
         _trace = trace;
         _time = time;
+        _codex = codex;
     }
 
     private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
@@ -71,11 +74,11 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
         var useEffort = AiModels.NormalizeEffort(effort, _opts.Effort);
         var scanFile = Path.GetFileName(scanFilePath);
 
-        var (envelope, elapsedMs, error) = await InvokeClaudeAsync(PromptBuilder.Build(scan), useModel, useEffort, ct);
+        var (envelope, elapsedMs, error) = await InvokeAsync(PromptBuilder.Build(scan), useModel, useEffort, ct);
         if (envelope is null)
-            return ScanFailure(scanFile, error!, ClaudeResponseParser.EmptyMeta(useModel, useEffort, elapsedMs));
+            return ScanFailure(scanFile, error!, BuildMeta(null, useModel, useEffort, elapsedMs));
 
-        var meta = ClaudeResponseParser.ToMeta(envelope, elapsedMs, useModel, useEffort);
+        var meta = BuildMeta(envelope, useModel, useEffort, elapsedMs);
         if (envelope.IsError || string.IsNullOrWhiteSpace(envelope.Result))
             return ScanFailure(scanFile, $"Claude reported error: {envelope.Result ?? "(empty)"}", meta);
 
@@ -135,13 +138,13 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
         var useEffort = AiModels.NormalizeEffort(null, _opts.Effort);
 
         var prompt = PromptBuilder.BuildIncident(events, windowStartUtc, windowEndUtc);
-        var (envelope, elapsedMs, error) = await InvokeClaudeAsync(prompt, useModel, useEffort, ct);
+        var (envelope, elapsedMs, error) = await InvokeAsync(prompt, useModel, useEffort, ct);
 
         if (envelope is null)
             return IncidentFailure(events, windowStartUtc, windowEndUtc, error!,
-                ClaudeResponseParser.EmptyMeta(useModel, useEffort, elapsedMs));
+                BuildMeta(null, useModel, useEffort, elapsedMs));
 
-        var meta = ClaudeResponseParser.ToMeta(envelope, elapsedMs, useModel, useEffort);
+        var meta = BuildMeta(envelope, useModel, useEffort, elapsedMs);
         if (envelope.IsError || string.IsNullOrWhiteSpace(envelope.Result))
             return IncidentFailure(events, windowStartUtc, windowEndUtc,
                 $"Claude error: {envelope.Result ?? "(empty)"}", meta);
@@ -196,6 +199,26 @@ public class ClaudeAnalyzer : IClaudeAnalyzer
     // ============================================================
     // Low-level invocation (shared by both analyses)
     // ============================================================
+
+    private Task<(ClaudeJsonResponse? Envelope, long ElapsedMs, string? Error)> InvokeAsync(
+        string prompt, string model, string effort, CancellationToken ct)
+    {
+        if (model != AiModels.Codex)
+            return InvokeClaudeAsync(prompt, model, effort, ct);
+
+        return _codex?.AnalyzeAsync(prompt, effort, TimeSpan.FromSeconds(_opts.TimeoutSeconds), ct)
+            ?? Task.FromResult<(ClaudeJsonResponse?, long, string?)>((null, 0, "Codex indisponível."));
+    }
+
+    private AnalysisMeta BuildMeta(ClaudeJsonResponse? envelope, string model, string effort, long elapsedMs)
+    {
+        var meta = envelope is null
+            ? ClaudeResponseParser.EmptyMeta(model, effort, elapsedMs)
+            : ClaudeResponseParser.ToMeta(envelope, elapsedMs, model, effort);
+        return model == AiModels.Codex
+            ? meta with { Model = _codex?.Model ?? model, Effort = CodexClient.AppliedEffort(effort) }
+            : meta;
+    }
 
     private async Task<(ClaudeJsonResponse? Envelope, long ElapsedMs, string? Error)> InvokeClaudeAsync(
         string prompt, string model, string effort, CancellationToken ct)

@@ -7,7 +7,8 @@ public enum DashboardCommandKind
     ScanAndAnalyze,
     BlockIp,
     UnblockIp,
-    ConfigureToken
+    ConfigureToken,
+    ConfigureCodex
 }
 
 /// <summary>Comando vindo da página (chrome.webview.postMessage({cmd})).</summary>
@@ -37,6 +38,7 @@ internal static class DashboardCommandParser
         {
             case "scanOnly": return new(DashboardCommandKind.ScanOnly);
             case "configureToken": return new(DashboardCommandKind.ConfigureToken);
+            case "configureCodex": return new(DashboardCommandKind.ConfigureCodex);
             case "scanAndAnalyze": return new(DashboardCommandKind.ScanAndAnalyze);
         }
 
