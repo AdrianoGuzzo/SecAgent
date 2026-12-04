@@ -76,7 +76,7 @@ public class AiModelsTests
     [Fact]
     public void Lists_are_exposed()
     {
-        Assert.Equal(new[] { "opus", "sonnet", "haiku" }, AiModels.Models);
+        Assert.Equal(new[] { "opus", "sonnet", "haiku", "codex" }, AiModels.Models);
         Assert.Contains("xhigh", AiModels.Efforts);
     }
 }

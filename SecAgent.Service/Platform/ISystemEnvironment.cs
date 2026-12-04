@@ -29,6 +29,7 @@ internal sealed class SystemEnvironment : ISystemEnvironment
     }
 
     public string? GetEnvironmentVariable(string name) => Environment.GetEnvironmentVariable(name);
+
     public string MachineName => Environment.MachineName;
     public string OsVersion => Environment.OSVersion.VersionString;
     public string BaseDirectory => AppContext.BaseDirectory;

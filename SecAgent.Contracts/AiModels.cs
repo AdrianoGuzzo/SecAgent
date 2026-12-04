@@ -1,8 +1,8 @@
 namespace SecAgent.Contracts;
 
 /// <summary>
-/// Vocabulário de modelos (<c>--model</c>) e níveis de esforço (<c>--effort</c>)
-/// aceitos pelo claude CLI. Única fonte de validação para Tray e Service — o
+/// Opções de análise e níveis de esforço aceitos pelo Tray e pelo Service.
+/// Codex seleciona o provedor OpenAI. As demais opções selecionam modelos Claude. O
 /// conteúdo do trigger é gravável por Authenticated Users, então só pares
 /// válidos podem chegar ao CLI. Haiku NÃO aceita <c>--effort</c>.
 /// </summary>
@@ -11,7 +11,9 @@ public static class AiModels
     public const string DefaultModel = "sonnet";
     public const string DefaultEffort = "high";
 
-    public static IReadOnlyList<string> Models { get; } = new[] { "opus", "sonnet", "haiku" };
+    public const string Codex = "codex";
+
+    public static IReadOnlyList<string> Models { get; } = new[] { "opus", "sonnet", "haiku", Codex };
     public static IReadOnlyList<string> Efforts { get; } = new[] { "low", "medium", "high", "xhigh", "max" };
 
     private static readonly HashSet<string> ModelSet = new(Models, StringComparer.OrdinalIgnoreCase);

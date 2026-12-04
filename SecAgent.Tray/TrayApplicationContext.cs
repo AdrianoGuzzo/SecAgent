@@ -182,6 +182,9 @@ public class TrayApplicationContext : ApplicationContext
             case DashboardCommandKind.ConfigureToken:
                 OpenTokenSetup();
                 break;
+            case DashboardCommandKind.ConfigureCodex:
+                OpenCodexSetup();
+                break;
             case DashboardCommandKind.ScanAndAnalyze when cmd.Model is null:
                 RequestAnalyze(_prefs.Load());
                 break;
@@ -231,6 +234,28 @@ public class TrayApplicationContext : ApplicationContext
         using var form = new TokenSetupForm();
         var result = _dashboard is { IsDisposed: false } ? form.ShowDialog(_dashboard) : form.ShowDialog();
         if (result == DialogResult.OK) _dataPump?.EmitTokenStatus();
+    }
+
+    private void OpenCodexSetup()
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(Application.ExecutablePath)
+            {
+                Arguments = CodexSetup.Argument,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // O usuário cancelou o UAC.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Info("Não foi possível abrir a configuração do Codex.", error: true);
+        }
     }
 
     // ---- status / progresso -------------------------------------------------

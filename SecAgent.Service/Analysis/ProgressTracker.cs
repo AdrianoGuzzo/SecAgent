@@ -51,7 +51,7 @@ public class ProgressTracker : IProgressTracker
             Write(new AnalysisProgress(
                 State: AnalysisProgress.Analyzing,
                 StartedAtUtc: _scanStartedUtc,    // mantém o tempo total desde o início do scan
-                Step: $"Claude analisando (modelo={model})",
+                Step: model == AiModels.Codex ? "Codex analisando" : $"Claude analisando (modelo={model})",
                 Trigger: trigger,
                 ScanFile: scanFile));
         }

@@ -82,7 +82,26 @@ registra a falha em `Errors[]` e os outros coletores ainda rodam.
 
 ---
 
-## Análise por IA (Claude Code)
+## Análise por IA
+
+Para usar o Codex, instale o executável nativo oficial do Codex CLI em
+`%ProgramFiles%\OpenAI\Codex\codex.exe` como administrador. Use uma versão
+com suporte a `codex login --device-auth` e `codex exec --ignore-user-config`.
+
+No painel do Tray, selecione **Codex (OpenAI)**, clique em **Configurar Codex**
+e autorize o Windows. O CLI abre um terminal com um link e um código.
+Siga as instruções do terminal para entrar com sua conta do ChatGPT.
+Caso a conta solicite, habilite a autenticação por código de dispositivo
+nas configurações de segurança do ChatGPT e tente novamente.
+
+Clique em **Analisar agora (com IA)** para gerar os relatórios JSON e Markdown.
+A sessão do CLI fica no perfil do serviço LocalSystem. O serviço executa o
+CLI em modo somente leitura, com as ferramentas de shell e busca desligadas.
+
+Defina `Claude:Model` como `codex` para usar Codex nas análises automáticas
+habilitadas por `Claude:AnalyzeAfterScan` e `Monitors:IncidentAutoAnalysisEnabled`.
+
+### Claude Code CLI
 
 Após cada scan, o `ClaudeAnalyzer`:
 
